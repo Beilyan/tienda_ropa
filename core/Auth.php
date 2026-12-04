@@ -57,6 +57,7 @@ final class Auth
             redirigir('login.php?volver=' . urlencode(RUTA_ACTUAL));
         }
         if ($u['rol'] !== 'admin') {
+            Bitacora::registrar('acceso_denegado', 'sesion', 'Intentó entrar al panel del dueño (' . RUTA_ACTUAL . ') con una cuenta de cliente.', $u['id'], $u);
             Sesion::flash('error', 'Esa zona es solo para el dueño de la tienda.');
             redirigir('principal.php');
         }

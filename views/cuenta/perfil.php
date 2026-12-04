@@ -25,11 +25,14 @@ $err = fn(string $k) => isset($errores[$k]) ? '<p class="text-sm text-rose-600 m
         </section>
 
         <section class="bg-white border border-slate-200 rounded-[30px] p-6 md:p-8">
-            <h2 class="text-xl font-semibold mb-6">Cambiar contraseña</h2>
+            <h2 class="text-xl font-semibold mb-6"><?= $tieneClave ? 'Cambiar contraseña' : 'Crear contraseña' ?></h2>
+            <?php if (!$tieneClave): ?><p class="text-sm text-slate-500 -mt-3 mb-6">Entras con Google. Si quieres, crea también una contraseña para entrar con tu correo.</p><?php endif; ?>
             <form method="post" class="grid gap-5 sm:grid-cols-2" novalidate>
                 <?= csrf_campo() ?><input type="hidden" name="accion" value="clave">
+                <?php if ($tieneClave): ?>
                 <div class="sm:col-span-2"><label class="block text-sm font-medium mb-2" for="actual">Contraseña actual</label>
                     <input class="<?= $c('actual') ?>" id="actual" type="password" name="actual" autocomplete="current-password" required><?= $err('actual') ?></div>
+                <?php endif; ?>
                 <div><label class="block text-sm font-medium mb-2" for="nueva">Nueva contraseña</label>
                     <input class="<?= $c('nueva') ?>" id="nueva" type="password" name="nueva" autocomplete="new-password" minlength="8" required><?= $err('nueva') ?></div>
                 <div><label class="block text-sm font-medium mb-2" for="nueva2">Repite la nueva contraseña</label>

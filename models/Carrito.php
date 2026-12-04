@@ -21,8 +21,7 @@ final class Carrito extends Modelo
     public static function agregar(int $idProducto, string $talla, int $cantidad): ?string
     {
         $cantidad = max(1, min($cantidad, 20));
-        $fila = self::fila("SELECT t.stock FROM producto_tallas t JOIN productos p ON p.id = t.producto_id
-                            WHERE p.id = ? AND p.activo = 1 AND t.talla = ?", [$idProducto, $talla]);
+        $fila = self::procFila('sp_producto_stock_talla', [$idProducto, $talla]);
         if (!$fila || (int) $fila['stock'] <= 0) {
             return 'Esa talla no está disponible por ahora.';
         }

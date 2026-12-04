@@ -40,6 +40,8 @@ final class PedidoController extends Controller
             if (!$errores) {
                 try {
                     $codigo = Pedido::crear($v, $t, $u);
+                    Bitacora::registrar('crear', 'pedidos', "Realizó el pedido $codigo por " . dinero(Pedido::porCodigo($codigo)['total'] ?? $t['total']) . ' (' . (METODOS_PAGO[$v['metodo']] ?? $v['metodo']) . ').',
+                        $codigo, $u ?? ['id' => null, 'nombre' => $v['nombre'], 'email' => $v['email']]);
                     Carrito::vaciar();
                     $_SESSION['ultimo_pedido'] = $codigo;
                     $this->redirigir('gracias.php?c=' . urlencode($codigo));

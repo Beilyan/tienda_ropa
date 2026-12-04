@@ -28,17 +28,20 @@ final class AdminPromocionController extends AdminController
                 Ajuste::guardar('aviso_texto', mb_substr($this->texto($_POST, 'aviso_texto'), 0, 140));
                 $enlace = $this->texto($_POST, 'aviso_enlace');
                 Ajuste::guardar('aviso_enlace', enlace_valido($enlace) ? $enlace : '');
+                Bitacora::registrar('modificar', 'promociones', 'Actualizó la barra de aviso' . (isset($_POST['aviso_activo']) ? ': «' . mb_substr($this->texto($_POST, 'aviso_texto'), 0, 140) . '».' : ' (oculta).'));
                 $this->flash('ok', 'Guardamos la barra de aviso. Ya se ve en toda la tienda.');
                 $this->redirigir('admin/promociones.php');
             }
             if ($accion === 'eliminar_banner' && ($x = Banner::porId((int) ($_POST['id'] ?? 0)))) {
                 Banner::eliminar((int) $x['id']);
                 borrar_imagen($x['imagen']);
+                Bitacora::registrar('eliminar', 'promociones', "Eliminó el banner «{$x['titulo']}».", (int) $x['id']);
                 $this->flash('ok', 'Eliminamos el banner.');
                 $this->redirigir('admin/promociones.php');
             }
             if ($accion === 'alternar_banner' && ($x = Banner::porId((int) ($_POST['id'] ?? 0)))) {
                 Banner::alternar((int) $x['id']);
+                Bitacora::registrar('modificar', 'promociones', ($x['activo'] ? 'Ocultó' : 'Volvió a mostrar') . " el banner «{$x['titulo']}».", (int) $x['id']);
                 $this->flash('ok', $x['activo'] ? 'Ocultamos el banner.' : 'El banner vuelve a mostrarse (si está dentro de sus fechas).');
                 $this->redirigir('admin/promociones.php');
             }
@@ -82,9 +85,11 @@ final class AdminPromocionController extends AdminController
                     if ($b) {
                         Banner::actualizar((int) $b['id'], $datos);
                         if (($b['imagen'] ?? null) && $imagen !== $b['imagen']) borrar_imagen($b['imagen']);
+                        Bitacora::registrar('modificar', 'promociones', "Modificó el banner «{$vb['titulo']}».", (int) $b['id']);
                         $this->flash('ok', 'Guardamos el banner.');
                     } else {
-                        Banner::crear($datos);
+                        $idBanner = Banner::crear($datos);
+                        Bitacora::registrar('crear', 'promociones', "Creó el banner «{$vb['titulo']}».", $idBanner);
                         $this->flash('ok', 'Creamos el banner. Ya aparece en el inicio dentro de sus fechas.');
                     }
                     $this->redirigir('admin/promociones.php');

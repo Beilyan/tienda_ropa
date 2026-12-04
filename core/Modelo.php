@@ -9,6 +9,12 @@ abstract class Modelo
     protected static function filas(string $sql, array $p = []): array { return Database::filas($sql, $p); }
     protected static function valor(string $sql, array $p = []): mixed { return Database::valor($sql, $p); }
 
+    /* Procedimientos almacenados (ver database/procedimientos.sql) */
+    protected static function procFilas(string $sp, array $p = []): array { return Database::procFilas($sp, $p); }
+    protected static function procFila(string $sp, array $p = []): ?array { return Database::procFila($sp, $p); }
+    protected static function procValor(string $sp, array $p = []): mixed { return Database::procValor($sp, $p); }
+    protected static function proc(string $sp, array $p = []): void { Database::proc($sp, $p); }
+
     /** Slug único dentro de una tabla (productos / categorias). */
     protected static function slugUnico(string $tabla, string $texto, int $ignorarId = 0): string
     {

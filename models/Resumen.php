@@ -1,62 +1,64 @@
 <?php
 declare(strict_types=1);
 
-/** Cifras y avisos del panel del dueño ("Para revisar hoy"). */
+/** Cifras y avisos del panel del dueño ("Para revisar hoy"). Procedimientos: módulo 6 de database/procedimientos.sql. */
 final class Resumen extends Modelo
 {
+    private static ?array $cifras = null;
+
+    /** Todas las cifras del panel en una sola llamada (sp_panel_cifras), guardadas durante la petición. */
+    private static function cifras(): array
+    {
+        return self::$cifras ??= (self::procFila('sp_panel_cifras', [date('Y-m-01')]) ?? []);
+    }
+
     public static function ventasDelMes(): array
     {
-        $desde = date('Y-m-01');
-        return [
-            'ventas'  => (float) self::valor("SELECT COALESCE(SUM(total), 0) FROM pedidos WHERE estado <> 'cancelado' AND creado_en >= ?", [$desde]),
-            'pedidos' => (int) self::valor("SELECT COUNT(*) FROM pedidos WHERE estado <> 'cancelado' AND creado_en >= ?", [$desde]),
-        ];
+        return ['ventas' => (float) (self::cifras()['ventas_mes'] ?? 0), 'pedidos' => (int) (self::cifras()['pedidos_mes'] ?? 0)];
     }
 
     public static function productosActivos(): int
     {
-        return (int) self::valor('SELECT COUNT(*) FROM productos WHERE activo = 1');
+        return (int) (self::cifras()['productos_activos'] ?? 0);
     }
 
     public static function agotados(int $limite = 20): array
     {
-        return self::filas("SELECT p.id, p.nombre FROM productos p WHERE p.activo = 1 AND " . Producto::SQL_STOCK . " <= 0 ORDER BY p.nombre LIMIT " . $limite);
+        return self::procFilas('sp_panel_agotados', [$limite]);
     }
 
     public static function stockBajo(int $limite = 20): array
     {
-        return self::filas("SELECT p.id, p.nombre, MIN(t.stock) AS minimo FROM productos p JOIN producto_tallas t ON t.producto_id = p.id
-                            WHERE p.activo = 1 AND t.stock BETWEEN 1 AND 3 GROUP BY p.id, p.nombre ORDER BY minimo LIMIT " . $limite);
+        return self::procFilas('sp_panel_stock_bajo', [$limite]);
     }
 
     public static function ofertasPorVencer(): array
     {
-        return self::filas("SELECT id, nombre, oferta_hasta FROM productos WHERE activo = 1 AND precio_oferta IS NOT NULL AND precio_oferta < precio
-                            AND oferta_hasta BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 7 DAY) ORDER BY oferta_hasta");
+        return self::procFilas('sp_panel_ofertas_por_vencer');
     }
 
     public static function ofertasVencidas(int $limite = 20): array
     {
-        return self::filas("SELECT id, nombre, oferta_hasta FROM productos WHERE precio_oferta IS NOT NULL AND oferta_hasta < CURDATE() ORDER BY oferta_hasta DESC LIMIT " . $limite);
+        return self::procFilas('sp_panel_ofertas_vencidas', [$limite]);
     }
 
     public static function bannersVigentes(): int
     {
-        return (int) self::valor("SELECT COUNT(*) FROM banners WHERE activo = 1 AND (inicio IS NULL OR inicio <= CURDATE()) AND (fin IS NULL OR fin >= CURDATE())");
+        return (int) (self::cifras()['banners_vigentes'] ?? 0);
     }
 
     public static function bannersPorVencer(): int
     {
-        return (int) self::valor("SELECT COUNT(*) FROM banners WHERE activo = 1 AND fin BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 7 DAY)");
+        return (int) (self::cifras()['banners_por_vencer'] ?? 0);
     }
 
     public static function sinFoto(): int
     {
-        return (int) self::valor("SELECT COUNT(*) FROM productos WHERE activo = 1 AND (imagen IS NULL OR imagen = '')");
+        return (int) (self::cifras()['sin_foto'] ?? 0);
     }
 
     public static function ultimosPedidos(int $n = 6): array
     {
-        return self::filas('SELECT * FROM pedidos ORDER BY creado_en DESC, id DESC LIMIT ' . $n);
+        return self::procFilas('sp_panel_ultimos_pedidos', [$n]);
     }
 }
