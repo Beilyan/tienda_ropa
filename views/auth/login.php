@@ -1,4 +1,4 @@
-<?php /* Login. Recibe: $volver, $error, $email, $mensajes. */ ?>
+<?php /* Login. Recibe: $volver, $error, $email, $mensajes, $google. */ ?>
             <h2 class="text-4xl font-semibold">¡Hola de nuevo!</h2>
             <p class="text-slate-500 mt-4 mb-10">Ingresa a tu cuenta para continuar.</p>
 
@@ -18,6 +18,7 @@
                 </div>
                 <button type="submit" class="w-full bg-marca text-white p-5 rounded-xl font-semibold hover:opacity-90 transition duration-300 shadow-lg shadow-marca/20">Iniciar sesión →</button>
             </form>
+            <?= parcial('boton_google', ['volver' => $volver]) ?>
 
             <p class="text-center text-slate-500 mt-10">
                 ¿No tienes cuenta?

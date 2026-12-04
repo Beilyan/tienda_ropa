@@ -83,5 +83,16 @@ if (!Config::instalada() && !str_starts_with(RUTA_ACTUAL, 'assets/')) {
     header('Location: ' . ($_SERVER['REQUEST_URI'] ?? '/'));
     exit;
 }
+
+// Tienda ya instalada: si hay una versión nueva de la base de datos (tablas o procedimientos), se aplica sola una vez.
+if (!str_starts_with(RUTA_ACTUAL, 'assets/')) {
+    try {
+        Preparacion::actualizar();
+    } catch (RuntimeException $ex) {
+        http_response_code(503);
+        exit('<!DOCTYPE html><meta charset="utf-8"><body style="font-family:sans-serif;max-width:32rem;margin:15vh auto;padding:0 1rem"><h1>Un momento</h1><p>'
+            . htmlspecialchars($ex->getMessage()) . '</p></body>');
+    }
+}
 date_default_timezone_set(Config::zonaHoraria());
 Sesion::iniciar();

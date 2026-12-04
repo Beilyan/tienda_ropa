@@ -10,6 +10,13 @@ declare(strict_types=1);
  */
 final class Preparacion extends Modelo
 {
+    /**
+     * Versión de la estructura de la base de datos. Súbela cuando cambie database/schema.sql
+     * o database/procedimientos.sql: la tienda se actualiza sola una vez.
+     *   1 = tablas originales · 2 = bitácora, usuarios.google_id y procedimientos almacenados
+     */
+    public const VERSION_BD = 2;
+
     /** Prueba los datos de conexión por defecto y devuelve la conexión que funcione, o null. */
     private static function conectar(): ?array
     {
@@ -49,6 +56,7 @@ final class Preparacion extends Modelo
         if (Config::get('app.datos_demo')) {
             self::datosDemo($pdo);
         }
+        self::migrar($pdo);
 
         $archivo = RAIZ . '/config/local.php';
         $config = ['db' => $conexion['db'], 'zona_horaria' => Config::get('app.zona_horaria')];
@@ -58,6 +66,81 @@ final class Preparacion extends Modelo
         foreach (['public/uploads/productos', 'public/uploads/banners', 'public/uploads/logo'] as $dir) {
             if (!is_dir(RAIZ . '/' . $dir)) {
                 @mkdir(RAIZ . '/' . $dir, 0775, true);
+            }
+        }
+    }
+
+    /**
+     * Actualiza una base de datos ya instalada a VERSION_BD (una sola vez; la llama core/arranque.php).
+     * No borra ni cambia datos: crea tablas nuevas, agrega columnas que falten y (re)instala
+     * los procedimientos almacenados.
+     * @throws RuntimeException si no se puede actualizar
+     */
+    public static function actualizar(): void
+    {
+        $pdo = Database::pdo();
+        if (self::versionActual($pdo) >= self::VERSION_BD) {
+            return;
+        }
+        // Evita que dos visitas al mismo tiempo actualicen a la vez
+        $pdo->query("SELECT GET_LOCK('tienda_actualizar_bd', 20)")->fetchColumn();
+        try {
+            if (self::versionActual($pdo) < self::VERSION_BD) {
+                self::migrar($pdo);
+            }
+        } catch (PDOException $ex) {
+            error_log('[tienda] Actualizar base de datos: ' . $ex->getMessage());
+            throw new RuntimeException('No se pudo actualizar la base de datos. Revisa que el usuario de MySQL pueda crear tablas y procedimientos.');
+        } finally {
+            $pdo->query("SELECT RELEASE_LOCK('tienda_actualizar_bd')")->fetchColumn();
+        }
+    }
+
+    private static function versionActual(PDO $pdo): int
+    {
+        return (int) $pdo->query("SELECT valor FROM ajustes WHERE clave = 'version_bd'")->fetchColumn();
+    }
+
+    /** Pasos de actualización (todos se pueden repetir sin dañar nada). */
+    private static function migrar(PDO $pdo): void
+    {
+        // v2: tabla bitacora (CREATE TABLE IF NOT EXISTS del esquema) y columna usuarios.google_id
+        self::ejecutarSql($pdo, RAIZ . '/database/schema.sql');
+        $tieneGoogle = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS
+                                          WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'usuarios' AND COLUMN_NAME = 'google_id'")->fetchColumn();
+        if ($tieneGoogle === 0) {
+            $pdo->exec('ALTER TABLE usuarios ADD COLUMN google_id VARCHAR(64) NULL AFTER rol, ADD UNIQUE KEY uq_usuarios_google (google_id)');
+        }
+        self::instalarProcedimientos($pdo, RAIZ . '/database/procedimientos.sql');
+
+        $pdo->prepare("INSERT INTO ajustes (clave, valor) VALUES ('version_bd', ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)")
+            ->execute([(string) self::VERSION_BD]);
+    }
+
+    /**
+     * Ejecuta un archivo con procedimientos almacenados. Entiende la instrucción DELIMITER
+     * (la misma sintaxis que phpMyAdmin y la consola de MySQL).
+     */
+    private static function instalarProcedimientos(PDO $pdo, string $archivo): void
+    {
+        $delimitador = ';';
+        $buffer = '';
+        foreach (preg_split('/\R/', (string) file_get_contents($archivo)) as $linea) {
+            if (preg_match('/^\s*DELIMITER\s+(\S+)\s*$/i', $linea, $m)) {
+                $delimitador = $m[1];
+                continue;
+            }
+            if (trim($buffer) === '' && (trim($linea) === '' || preg_match('/^\s*--/', $linea))) {
+                continue; // comentarios entre procedimientos
+            }
+            $buffer .= $linea . "\n";
+            $limpio = rtrim($buffer);
+            if (str_ends_with($limpio, $delimitador)) {
+                $sentencia = trim(substr($limpio, 0, -strlen($delimitador)));
+                if ($sentencia !== '') {
+                    $pdo->exec($sentencia);
+                }
+                $buffer = '';
             }
         }
     }

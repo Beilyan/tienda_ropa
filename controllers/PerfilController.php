@@ -23,25 +23,28 @@ final class PerfilController extends Controller
                 if ($v['telefono'] !== '' && strlen(solo_digitos($v['telefono'])) < 8) $errores['telefono'] = 'Revisa tu teléfono.';
                 if (!$errores) {
                     Usuario::actualizarDatos((int) $u['id'], $v['nombre'], $v['email'], $v['telefono'] ?: null);
+                    Bitacora::registrar('modificar', 'cuenta', 'Actualizó los datos de su perfil.', $u['id']);
                     $this->flash('ok', 'Guardamos tus datos.');
                     $this->redirigir('perfil.php');
                 }
             } elseif ($accion === 'clave') {
                 $nueva = (string) ($_POST['nueva'] ?? '');
-                if (!password_verify((string) ($_POST['actual'] ?? ''), Usuario::hashClave((int) $u['id']))) $errores['actual'] = 'Tu contraseña actual no coincide.';
+                // Las cuentas creadas con Google no tienen contraseña propia: pueden crear una sin la "actual"
+                if ((int) $u['tiene_clave'] === 1 && !password_verify((string) ($_POST['actual'] ?? ''), Usuario::hashClave((int) $u['id']))) $errores['actual'] = 'Tu contraseña actual no coincide.';
                 if (mb_strlen($nueva) < 8) $errores['nueva'] = 'La nueva contraseña debe tener al menos 8 caracteres.';
                 if ($nueva !== (string) ($_POST['nueva2'] ?? '')) $errores['nueva2'] = 'Las contraseñas no coinciden.';
                 if (!$errores) {
                     Usuario::cambiarClave((int) $u['id'], $nueva);
                     session_regenerate_id(true);
-                    $this->flash('ok', 'Cambiaste tu contraseña.');
+                    Bitacora::registrar('modificar', 'cuenta', (int) $u['tiene_clave'] === 1 ? 'Cambió su contraseña.' : 'Creó una contraseña para su cuenta de Google.', $u['id']);
+                    $this->flash('ok', (int) $u['tiene_clave'] === 1 ? 'Cambiaste tu contraseña.' : 'Creaste tu contraseña. Ya puedes entrar también con tu correo.');
                     $this->redirigir('perfil.php');
                 }
             }
         }
 
         $this->vista('cuenta/perfil', [
-            'titulo' => 'Mi perfil', 'u' => $u, 'v' => $v, 'errores' => $errores,
+            'titulo' => 'Mi perfil', 'u' => $u, 'v' => $v, 'errores' => $errores, 'tieneClave' => (int) $u['tiene_clave'] === 1,
             'pedidos' => Pedido::contarDelUsuario((int) $u['id']),
             'favs' => Favorito::contar((int) $u['id']),
         ]);

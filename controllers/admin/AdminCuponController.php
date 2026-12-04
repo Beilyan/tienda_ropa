@@ -20,13 +20,15 @@ final class AdminCuponController extends AdminController
             $accion = (string) ($_POST['accion'] ?? '');
             $id = (int) ($_POST['id'] ?? 0);
 
-            if ($accion === 'eliminar' && Cupon::porId($id)) {
+            if ($accion === 'eliminar' && ($x = Cupon::porId($id))) {
                 Cupon::eliminar($id);
+                Bitacora::registrar('eliminar', 'cupones', "Eliminó el cupón {$x['codigo']}.", $id);
                 $this->flash('ok', 'Eliminamos el cupón.');
                 $this->redirigir('admin/cupones.php');
             }
             if ($accion === 'alternar' && ($x = Cupon::porId($id))) {
                 Cupon::alternar($id);
+                Bitacora::registrar('modificar', 'cupones', ($x['activo'] ? 'Pausó' : 'Activó') . " el cupón {$x['codigo']}.", $id);
                 $this->flash('ok', $x['activo'] ? 'Pausamos el cupón.' : 'El cupón vuelve a estar activo.');
                 $this->redirigir('admin/cupones.php');
             }
@@ -61,9 +63,11 @@ final class AdminCuponController extends AdminController
                               'usos_max' => $usos, 'inicio' => $ini, 'fin' => $fin, 'activo' => $v['activo']];
                     if ($c) {
                         Cupon::actualizar((int) $c['id'], $datos);
+                        Bitacora::registrar('modificar', 'cupones', "Modificó el cupón {$v['codigo']}.", (int) $c['id']);
                         $this->flash('ok', "Guardamos el cupón {$v['codigo']}.");
                     } else {
-                        Cupon::crear($datos);
+                        $idCupon = Cupon::crear($datos);
+                        Bitacora::registrar('crear', 'cupones', "Creó el cupón {$v['codigo']} (" . ($v['tipo'] === 'porcentaje' ? $valor . '%' : dinero($valor)) . ').', $idCupon);
                         $this->flash('ok', "Creamos el cupón {$v['codigo']}. Ya se puede usar en el carrito.");
                     }
                     $this->redirigir('admin/cupones.php');

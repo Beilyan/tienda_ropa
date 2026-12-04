@@ -57,6 +57,70 @@ final class Database
         return $r === false ? null : $r;
     }
 
+    /* ---------- Procedimientos almacenados (database/procedimientos.sql) ---------- */
+
+    /**
+     * Ejecuta CALL nombre(?, ?, …) con parámetros preparados y devuelve TODAS las filas del
+     * primer resultado. Después libera los resultados extra que MySQL envía tras un CALL,
+     * para que la siguiente consulta no falle.
+     */
+    public static function procFilas(string $nombre, array $params = []): array
+    {
+        $st = self::llamar($nombre, $params);
+        $filas = $st->columnCount() > 0 ? $st->fetchAll() : [];
+        self::liberar($st);
+        return $filas;
+    }
+
+    public static function procFila(string $nombre, array $params = []): ?array
+    {
+        return self::procFilas($nombre, $params)[0] ?? null;
+    }
+
+    public static function procValor(string $nombre, array $params = []): mixed
+    {
+        $f = self::procFila($nombre, $params);
+        return $f === null ? null : reset($f);
+    }
+
+    /** Para procedimientos que no devuelven filas (altas, cambios, bajas). */
+    public static function proc(string $nombre, array $params = []): void
+    {
+        self::liberar(self::llamar($nombre, $params));
+    }
+
+    private static function llamar(string $nombre, array $params): PDOStatement
+    {
+        if (!preg_match('/^sp_[a-z0-9_]+$/', $nombre)) {
+            throw new InvalidArgumentException('Nombre de procedimiento no válido');
+        }
+        $marcas = implode(', ', array_fill(0, count($params), '?'));
+        $st = self::pdo()->prepare("CALL $nombre($marcas)");
+        $i = 1;
+        foreach (array_values($params) as $valor) {
+            $tipo = match (true) {
+                $valor === null => PDO::PARAM_NULL,
+                is_int($valor)  => PDO::PARAM_INT,
+                is_bool($valor) => PDO::PARAM_INT,
+                default         => PDO::PARAM_STR,
+            };
+            $st->bindValue($i++, is_bool($valor) ? (int) $valor : $valor, $tipo);
+        }
+        $st->execute();
+        return $st;
+    }
+
+    private static function liberar(PDOStatement $st): void
+    {
+        try {
+            while ($st->nextRowset()) {
+                // descarta resultados adicionales del CALL
+            }
+        } catch (PDOException) {
+        }
+        $st->closeCursor();
+    }
+
     public static function ultimoId(): int
     {
         return (int) self::pdo()->lastInsertId();

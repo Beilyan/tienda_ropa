@@ -23,6 +23,8 @@ return (new Router())
     // Cuenta del cliente
     ->ruta('login.php',          [AuthController::class,      'login'])
     ->ruta('registro.php',       [AuthController::class,      'registro'])
+    ->ruta('google_login.php',   [AuthController::class,      'google'])         // inicio de sesión con Google
+    ->ruta('google_callback.php', [AuthController::class,     'googleRetorno'])  // regreso desde Google
     ->ruta('logout.php',         [AuthController::class,      'logout'])
     ->ruta('perfil.php',         [PerfilController::class,    'index'], 'login')
     ->ruta('mis_pedidos.php',    [PedidoController::class,    'misPedidos'], 'login')
@@ -38,4 +40,5 @@ return (new Router())
     ->ruta('admin/cupones.php',  [AdminCuponController::class,      'index'],    'admin')
     ->ruta('admin/pedidos.php',  [AdminPedidoController::class,    'index'],    'admin')
     ->ruta('admin/pedido.php',   [AdminPedidoController::class,    'detalle'],  'admin')
+    ->ruta('admin/bitacora.php', [AdminBitacoraController::class,  'index'],    'admin')
     ->ruta('admin/ajustes.php',  [AdminAjusteController::class,    'index'],    'admin');

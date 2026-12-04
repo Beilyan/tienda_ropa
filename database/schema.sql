@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS usuarios (
   password_hash VARCHAR(255) NOT NULL,
   telefono VARCHAR(30) NULL,
   rol ENUM('admin','cliente') NOT NULL DEFAULT 'cliente',
+  google_id VARCHAR(64) NULL UNIQUE,  -- identificador de Google ("sub") si la cuenta entra con Google
   creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -127,4 +128,25 @@ CREATE TABLE IF NOT EXISTS favoritos (
   PRIMARY KEY (usuario_id, producto_id),
   CONSTRAINT fk_fav_usr FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE,
   CONSTRAINT fk_fav_prod FOREIGN KEY (producto_id) REFERENCES productos(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Bitácora (logs): quién hizo qué y cuándo. Nombre y correo se copian para conservarlos
+-- aunque la cuenta se borre; en intentos fallidos guarda el correo que se intentó.
+CREATE TABLE IF NOT EXISTS bitacora (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  usuario_id INT UNSIGNED NULL,
+  usuario_nombre VARCHAR(120) NULL,
+  usuario_email VARCHAR(160) NULL,
+  accion VARCHAR(40) NOT NULL,
+  modulo VARCHAR(40) NOT NULL,
+  referencia VARCHAR(60) NULL,
+  descripcion VARCHAR(500) NOT NULL,
+  ip VARCHAR(45) NULL,
+  agente VARCHAR(255) NULL,
+  creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_bit_fecha (creado_en),
+  KEY idx_bit_usuario (usuario_id),
+  KEY idx_bit_accion (accion),
+  KEY idx_bit_modulo (modulo),
+  CONSTRAINT fk_bit_usr FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -8,12 +8,14 @@ $icono = [
     'promociones' => 'M3 11v2l4 1 1 5h3l-1-4 9 4V6L8 10 3 11Z',
     'cupones' => 'M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4V8Zm6 0v8',
     'pedidos' => 'M5 8h14l-1 13H6L5 8Zm4 0V6a3 3 0 0 1 6 0v2',
+    'actividad' => 'M12 7v5l3 2m6-2a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z',
     'ajustes' => 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm7.4-3a7.4 7.4 0 0 0-.1-1.2l2-1.5-2-3.4-2.4 1a7.6 7.6 0 0 0-2-1.2L14.5 3h-4l-.4 2.7a7.6 7.6 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.5a7.4 7.4 0 0 0 0 2.4l-2 1.5 2 3.4 2.4-1a7.6 7.6 0 0 0 2 1.2l.4 2.7h4l.4-2.7a7.6 7.6 0 0 0 2-1.2l2.4 1 2-3.4-2-1.5c.1-.4.1-.8.1-1.2Z',
 ];
 $menu = [
     'panel' => ['index.php', 'Panel'], 'productos' => ['productos.php', 'Productos y precios'],
     'categorias' => ['categorias.php', 'Categorías'], 'promociones' => ['promociones.php', 'Promociones y banners'],
-    'cupones' => ['cupones.php', 'Cupones'], 'pedidos' => ['pedidos.php', 'Pedidos'], 'ajustes' => ['ajustes.php', 'Ajustes de la tienda'],
+    'cupones' => ['cupones.php', 'Cupones'], 'pedidos' => ['pedidos.php', 'Pedidos'], 'actividad' => ['bitacora.php', 'Actividad'],
+    'ajustes' => ['ajustes.php', 'Ajustes de la tienda'],
 ];
 ?>
 <!DOCTYPE html>
