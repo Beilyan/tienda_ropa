@@ -1,7 +1,12 @@
 <?php
 declare(strict_types=1);
 
-/** Catálogo: consultas de prendas, precio vigente y administración de productos. */
+/**
+ * Catálogo: consultas de prendas, precio vigente y administración de productos.
+ * Altas, cambios, bajas y tallas usan procedimientos (módulo 5 de database/procedimientos.sql).
+ * Las búsquedas con filtros variables (buscar, contar, listarAdmin…) se arman aquí porque
+ * comparten la fórmula del precio vigente (SQL_PRECIO_FINAL) con el carrito.
+ */
 final class Producto extends Modelo
 {
     /* Precio vigente: la oferta se apaga sola al llegar su fecha de fin */
@@ -111,8 +116,7 @@ final class Producto extends Modelo
 
     public static function tallas(int $idProducto): array
     {
-        return self::filas("SELECT talla, stock FROM producto_tallas WHERE producto_id = ?
-                            ORDER BY FIELD(talla, 'XS','S','M','L','XL','XXL','Única')", [$idProducto]);
+        return self::procFilas('sp_producto_tallas', [$idProducto]);
     }
 
     /** Prendas parecidas para la ficha: misma categoría y, si faltan, las más recientes. */
@@ -133,7 +137,7 @@ final class Producto extends Modelo
     /** Fila cruda de la tabla (sin precio vigente calculado). */
     public static function cruda(int $id): ?array
     {
-        return self::fila('SELECT * FROM productos WHERE id = ?', [$id]);
+        return self::procFila('sp_producto_cruda', [$id]);
     }
 
     private static function condicionAdmin(array $f): array
@@ -174,18 +178,17 @@ final class Producto extends Modelo
 
     public static function guardarRapido(int $id, float $precio, ?float $oferta, ?string $hasta, bool $activo, bool $destacado): void
     {
-        self::consulta('UPDATE productos SET precio = ?, precio_oferta = ?, oferta_hasta = ?, activo = ?, destacado = ? WHERE id = ?',
-            [$precio, $oferta, $hasta, $activo ? 1 : 0, $destacado ? 1 : 0, $id]);
+        self::proc('sp_producto_guardar_rapido', [$id, (string) $precio, $oferta === null ? null : (string) $oferta, $hasta, $activo, $destacado]);
     }
 
     public static function limpiarOferta(int $id): void
     {
-        self::consulta('UPDATE productos SET precio_oferta = NULL, oferta_hasta = NULL WHERE id = ?', [$id]);
+        self::proc('sp_producto_limpiar_oferta', [$id]);
     }
 
     public static function eliminar(int $id): void
     {
-        self::consulta('DELETE FROM productos WHERE id = ?', [$id]);
+        self::proc('sp_producto_eliminar', [$id]);
     }
 
     /**
@@ -197,21 +200,14 @@ final class Producto extends Modelo
     public static function guardar(int $id, array $d, array $stock): int
     {
         return (int) Database::transaccion(function () use ($id, $d, $stock): int {
-            if ($id > 0) {
-                self::consulta('UPDATE productos SET categoria_id=?, nombre=?, descripcion=?, precio=?, precio_oferta=?, oferta_hasta=?, color_nombre=?, color_hex=?, imagen=?, activo=?, destacado=? WHERE id=?',
-                    [$d['categoria_id'], $d['nombre'], $d['descripcion'], $d['precio'], $d['precio_oferta'], $d['oferta_hasta'], $d['color_nombre'], $d['color_hex'], $d['imagen'], $d['activo'], $d['destacado'], $id]);
-            } else {
-                self::consulta('INSERT INTO productos (categoria_id, nombre, slug, descripcion, precio, precio_oferta, oferta_hasta, color_nombre, color_hex, imagen, activo, destacado)
-                                VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
-                    [$d['categoria_id'], $d['nombre'], self::slugUnico('productos', $d['nombre']), $d['descripcion'], $d['precio'], $d['precio_oferta'], $d['oferta_hasta'], $d['color_nombre'], $d['color_hex'], $d['imagen'], $d['activo'], $d['destacado']]);
-                $id = Database::ultimoId();
-            }
+            $slug = $id > 0 ? null : self::slugUnico('productos', $d['nombre']);
+            $id = (int) self::procValor('sp_producto_guardar', [
+                $id, $d['categoria_id'] === null ? null : (int) $d['categoria_id'], $d['nombre'], $slug, $d['descripcion'],
+                (string) $d['precio'], $d['precio_oferta'] === null ? null : (string) $d['precio_oferta'], $d['oferta_hasta'],
+                $d['color_nombre'], $d['color_hex'], $d['imagen'], (int) $d['activo'], (int) $d['destacado'],
+            ]);
             foreach ($stock as $t => $n) {
-                if ($n === '') {
-                    self::consulta('DELETE FROM producto_tallas WHERE producto_id = ? AND talla = ?', [$id, $t]);
-                } else {
-                    self::consulta('INSERT INTO producto_tallas (producto_id, talla, stock) VALUES (?,?,?) ON DUPLICATE KEY UPDATE stock = VALUES(stock)', [$id, $t, (int) $n]);
-                }
+                self::proc('sp_producto_guardar_talla', [$id, (string) $t, $n === '' ? null : (int) $n]);
             }
             return $id;
         });

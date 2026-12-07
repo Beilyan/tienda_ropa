@@ -1,5 +1,5 @@
 <?php
-/* Crear cuenta. Recibe: $volver, $v, $errores. */
+/* Crear cuenta. Recibe: $volver, $v, $errores, $google. */
 $c = fn(string $k) => CLS_CAMPO_AUTH . (isset($errores[$k]) ? ' !border-rose-400' : '');
 $err = fn(string $k) => isset($errores[$k]) ? '<p class="text-sm text-rose-600 mt-1.5" role="alert">' . e($errores[$k]) . '</p>' : '';
 ?>
@@ -22,4 +22,5 @@ $err = fn(string $k) => isset($errores[$k]) ? '<p class="text-sm text-rose-600 m
                 </div>
                 <button type="submit" class="w-full bg-marca text-white p-5 rounded-xl font-semibold hover:opacity-90 transition shadow-lg shadow-marca/20">Crear mi cuenta →</button>
             </form>
+            <?= parcial('boton_google', ['volver' => $volver]) ?>
             <p class="text-center text-slate-500 mt-8">¿Ya tienes cuenta? <a href="<?= e(url('login.php?volver=' . urlencode($volver))) ?>" class="text-marca font-semibold hover:underline">Inicia sesión</a></p>

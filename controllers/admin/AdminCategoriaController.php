@@ -17,14 +17,17 @@ final class AdminCategoriaController extends AdminController
                 if (mb_strlen($nombre) < 2) {
                     $this->flash('error', 'Escribe el nombre de la categoría.');
                 } elseif ($accion === 'crear') {
-                    Categoria::crear($nombre, $icono, $orden);
-                    $this->flash('ok', "Creamos la categoría «$nombre».");
+                    $idCat = Categoria::crear($nombre, $icono, $orden);
+                    Bitacora::registrar('crear', 'categorias', "Creó la categoría «{$nombre}».", $idCat);
+                    $this->flash('ok', "Creamos la categoría «{$nombre}».");
                 } elseif (Categoria::existe($id)) {
                     Categoria::actualizar($id, $nombre, $icono, $orden, isset($_POST['activa']));
-                    $this->flash('ok', "Guardamos la categoría «$nombre».");
+                    Bitacora::registrar('modificar', 'categorias', "Modificó la categoría «{$nombre}»" . (isset($_POST['activa']) ? '.' : ' (oculta).'), $id);
+                    $this->flash('ok', "Guardamos la categoría «{$nombre}».");
                 }
             } elseif ($accion === 'eliminar' && ($anterior = Categoria::nombre($id)) !== null) {
                 Categoria::eliminar($id); // sus prendas quedan "Sin categoría"
+                Bitacora::registrar('eliminar', 'categorias', "Eliminó la categoría «{$anterior}».", $id);
                 $this->flash('ok', "Eliminamos «{$anterior}». Sus prendas quedaron sin categoría.");
             }
             $this->redirigir('admin/categorias.php');

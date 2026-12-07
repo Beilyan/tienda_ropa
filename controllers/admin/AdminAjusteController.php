@@ -60,6 +60,8 @@ final class AdminAjusteController extends AdminController
                     $v['envio_gratis_desde'] = $v['envio_gratis_desde'] === '' ? '0' : (string) $gratis;
                     foreach (self::CAMPOS as $k) Ajuste::guardar($k, $v[$k]);
                     foreach ($pagos as $k => $on) Ajuste::guardar($k, $on ? '1' : '0');
+                    Bitacora::registrar('modificar', 'ajustes', 'Actualizó los ajustes de la tienda'
+                        . ($logoFinal !== $logoActual ? ($logoFinal === '' ? ' y quitó el logo.' : ' y cambió el logo.') : '.'));
                     $this->flash('ok', 'Guardamos los ajustes. Los cambios ya se ven en la tienda.');
                     $this->redirigir('admin/ajustes.php');
                 }
@@ -82,6 +84,7 @@ final class AdminAjusteController extends AdminController
                     if ($nueva !== '') {
                         session_regenerate_id(true);
                     }
+                    Bitacora::registrar('modificar', 'cuenta', 'Actualizó los datos de su cuenta de dueño' . ($nueva !== '' ? ' y cambió su contraseña.' : '.'), (int) $admin['id']);
                     $this->flash('ok', 'Guardamos los datos de tu cuenta.');
                     $this->redirigir('admin/ajustes.php');
                 }

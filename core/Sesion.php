@@ -40,6 +40,7 @@ final class Sesion
     public static function verificarCsrf(): void
     {
         if (!hash_equals(self::csrfToken(), (string) ($_POST['_csrf'] ?? ''))) {
+            Bitacora::registrar('seguridad', 'sesion', 'Formulario rechazado en ' . RUTA_ACTUAL . ': token de seguridad (CSRF) inválido o vencido.');
             pagina_error('El formulario expiró o no es válido. Vuelve atrás, recarga la página e inténtalo de nuevo.', 419);
         }
     }

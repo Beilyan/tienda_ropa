@@ -10,7 +10,7 @@ final class Ajuste extends Modelo
     {
         if (self::$cache === null || $recargar) {
             self::$cache = Config::get('app.ajustes_base');
-            foreach (self::filas('SELECT clave, valor FROM ajustes') as $r) {
+            foreach (self::procFilas('sp_ajustes_todos') as $r) {
                 self::$cache[$r['clave']] = (string) $r['valor'];
             }
         }
@@ -24,7 +24,7 @@ final class Ajuste extends Modelo
 
     public static function guardar(string $clave, string $valor): void
     {
-        self::consulta('INSERT INTO ajustes (clave, valor) VALUES (?, ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)', [$clave, $valor]);
+        self::proc('sp_ajuste_guardar', [$clave, $valor]);
         self::todos(true);
     }
 

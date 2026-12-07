@@ -59,16 +59,21 @@ final class AdminProductoController extends AdminController
                         $hasta = null; // sin oferta no hay fecha de fin
                     }
                     Producto::guardarRapido($id, $precio, $oferta, $hasta, isset($_POST['activo']), isset($_POST['destacado']));
+                    Bitacora::registrar('modificar', 'productos', "Edición rápida de «{$p['nombre']}»: precio " . dinero($precio)
+                        . ($oferta !== null ? ', oferta ' . dinero($oferta) . ($hasta ? ' hasta ' . $hasta : '') : ', sin oferta')
+                        . (isset($_POST['activo']) ? ', visible' : ', oculta') . (isset($_POST['destacado']) ? ', destacada.' : '.'), $id);
                     $this->flash('ok', "Guardamos «{$p['nombre']}». Ya se ve así en la tienda.");
                 }
                 break;
             case 'limpiar_oferta':
                 Producto::limpiarOferta($id);
+                Bitacora::registrar('modificar', 'productos', "Quitó la oferta de «{$p['nombre']}».", $id);
                 $this->flash('ok', "Quitamos la oferta de «{$p['nombre']}».");
                 break;
             case 'eliminar':
                 Producto::eliminar($id);
                 borrar_imagen($p['imagen']);
+                Bitacora::registrar('eliminar', 'productos', "Eliminó la prenda «{$p['nombre']}».", $id);
                 $this->flash('ok', "Eliminamos «{$p['nombre']}». Los pedidos anteriores conservan su historial.");
                 break;
         }
@@ -156,7 +161,7 @@ final class AdminProductoController extends AdminController
                     if ($nuevaImagen) {
                         $imagen = $nuevaImagen;
                     }
-                    Producto::guardar($id, [
+                    $idGuardado = Producto::guardar($id, [
                         'categoria_id' => $catId, 'nombre' => $v['nombre'], 'descripcion' => $v['descripcion'] ?: null,
                         'precio' => $precio, 'precio_oferta' => $oferta, 'oferta_hasta' => $hasta,
                         'color_nombre' => $v['color_nombre'] ?: null, 'color_hex' => $v['color_hex'],
@@ -165,6 +170,9 @@ final class AdminProductoController extends AdminController
                     if (($prod['imagen'] ?? null) && $imagen !== $prod['imagen']) {
                         borrar_imagen($prod['imagen']); // limpia la foto anterior
                     }
+                    Bitacora::registrar($prod ? 'modificar' : 'crear', 'productos',
+                        ($prod ? 'Modificó' : 'Agregó') . " la prenda «{$v['nombre']}» (precio " . dinero($precio) . ($oferta !== null ? ', oferta ' . dinero($oferta) : '')
+                        . ', stock ' . array_sum(array_map('intval', $stock)) . ' pzas' . ($v['activo'] ? '' : ', oculta') . ').', $idGuardado);
                     $this->flash('ok', $prod ? "Guardamos los cambios de «{$v['nombre']}»." : "Agregamos «{$v['nombre']}» a la tienda.");
                     $this->redirigir('admin/productos.php');
                 } catch (Throwable $ex) {

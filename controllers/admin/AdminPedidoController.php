@@ -38,6 +38,8 @@ final class AdminPedidoController extends AdminController
             } elseif ($nuevo !== $p['estado']) {
                 try {
                     Pedido::cambiarEstado($p, $nuevo);
+                    Bitacora::registrar('modificar', 'pedidos', "Cambió el pedido {$p['codigo']} de «" . ESTADOS_PEDIDO[$p['estado']] . '» a «' . ESTADOS_PEDIDO[$nuevo] . '»'
+                        . ($nuevo === 'cancelado' ? ' (las piezas volvieron al inventario).' : '.'), $p['codigo']);
                     $this->flash('ok', $nuevo === 'cancelado' ? 'Pedido cancelado. Las piezas volvieron al inventario.' : 'Pedido marcado como ' . mb_strtolower(ESTADOS_PEDIDO[$nuevo]) . '.');
                 } catch (Throwable) {
                     $this->flash('error', 'No pudimos cambiar el estado. Intenta de nuevo.');

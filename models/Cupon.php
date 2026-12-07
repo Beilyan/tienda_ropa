@@ -1,50 +1,50 @@
 <?php
 declare(strict_types=1);
 
-/** Cupones de descuento. */
+/** Cupones de descuento. Procedimientos: módulo 4 de database/procedimientos.sql. */
 final class Cupon extends Modelo
 {
     public static function todos(): array
     {
-        return self::filas('SELECT * FROM cupones ORDER BY activo DESC, id DESC');
+        return self::procFilas('sp_cupon_todos');
     }
 
     public static function porId(int $id): ?array
     {
-        return self::fila('SELECT * FROM cupones WHERE id = ?', [$id]);
+        return self::procFila('sp_cupon_por_id', [$id]);
     }
 
     public static function existeCodigo(string $codigo, int $ignorarId = 0): bool
     {
-        return self::fila('SELECT id FROM cupones WHERE codigo = ? AND id <> ?', [$codigo, $ignorarId]) !== null;
+        return (int) self::procValor('sp_cupon_codigo_existe', [$codigo, $ignorarId]) > 0;
     }
 
-    /** $d: codigo, tipo, valor, minimo_compra, usos_max, inicio, fin, activo */
-    public static function crear(array $d): void
+    /** $d: codigo, tipo, valor, minimo_compra, usos_max, inicio, fin, activo. Devuelve el id. */
+    public static function crear(array $d): int
     {
-        self::consulta('INSERT INTO cupones (codigo, tipo, valor, minimo_compra, usos_max, inicio, fin, activo) VALUES (?,?,?,?,?,?,?,?)', self::valores($d));
+        return (int) self::procValor('sp_cupon_guardar', [0, ...self::valores($d)]);
     }
 
     public static function actualizar(int $id, array $d): void
     {
-        self::consulta('UPDATE cupones SET codigo=?, tipo=?, valor=?, minimo_compra=?, usos_max=?, inicio=?, fin=?, activo=? WHERE id=?', [...self::valores($d), $id]);
+        self::procValor('sp_cupon_guardar', [$id, ...self::valores($d)]);
     }
 
     public static function eliminar(int $id): void
     {
-        self::consulta('DELETE FROM cupones WHERE id = ?', [$id]);
+        self::proc('sp_cupon_eliminar', [$id]);
     }
 
     public static function alternar(int $id): void
     {
-        self::consulta('UPDATE cupones SET activo = 1 - activo WHERE id = ?', [$id]);
+        self::proc('sp_cupon_alternar', [$id]);
     }
 
     /** Devuelve ['ok'=>bool, 'mensaje'=>string, 'cupon'=>?array, 'descuento'=>float] */
     public static function validar(string $codigo, float $subtotal): array
     {
         $codigo = strtoupper(trim($codigo));
-        $c = $codigo === '' ? null : self::fila('SELECT * FROM cupones WHERE codigo = ?', [$codigo]);
+        $c = $codigo === '' ? null : self::procFila('sp_cupon_por_codigo', [$codigo]);
         $fallo = fn(string $m) => ['ok' => false, 'mensaje' => $m, 'cupon' => null, 'descuento' => 0.0];
         if (!$c || !(int) $c['activo']) {
             return $fallo('Ese cupón no existe o ya no está activo.');
@@ -70,21 +70,17 @@ final class Cupon extends Modelo
     /** Bloquea la fila del cupón dentro de una transacción. */
     public static function bloquear(string $codigo): void
     {
-        self::valor('SELECT id FROM cupones WHERE codigo = ? FOR UPDATE', [$codigo]);
+        self::procFilas('sp_cupon_bloquear', [$codigo]);
     }
 
     public static function sumarUso(string $codigo): void
     {
-        self::consulta('UPDATE cupones SET usos = usos + 1 WHERE codigo = ?', [$codigo]);
-    }
-
-    public static function restarUso(string $codigo): void
-    {
-        self::consulta('UPDATE cupones SET usos = GREATEST(usos - 1, 0) WHERE codigo = ?', [$codigo]);
+        self::proc('sp_cupon_sumar_uso', [$codigo]);
     }
 
     private static function valores(array $d): array
     {
-        return [$d['codigo'], $d['tipo'], $d['valor'], $d['minimo_compra'], $d['usos_max'], $d['inicio'], $d['fin'], $d['activo']];
+        return [$d['codigo'], $d['tipo'], (string) $d['valor'], (string) $d['minimo_compra'],
+                $d['usos_max'] === null ? null : (int) $d['usos_max'], $d['inicio'], $d['fin'], (int) $d['activo']];
     }
 }
