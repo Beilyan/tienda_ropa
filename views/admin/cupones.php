@@ -53,7 +53,7 @@ $err = fn(string $k) => isset($errores[$k]) ? '<p class="text-sm text-rose-600 m
             <div class="flex items-center gap-4">
                 <a href="<?= e(url('admin/cupones.php?editar=' . $id)) ?>" class="<?= CLS_BTN_2 ?> !py-2 !px-5 text-sm">Editar</a>
                 <form method="post"><?= csrf_campo() ?><input type="hidden" name="accion" value="alternar"><input type="hidden" name="id" value="<?= $id ?>"><button class="text-sm text-slate-500 hover:text-marca underline underline-offset-4"><?= (int) $x['activo'] ? 'Pausar' : 'Activar' ?></button></form>
-                <form method="post" data-confirmar="¿Eliminar el cupón <?= e($x['codigo']) ?>?"><?= csrf_campo() ?><input type="hidden" name="accion" value="eliminar"><input type="hidden" name="id" value="<?= $id ?>"><button class="text-sm text-slate-400 hover:text-rose-600 underline underline-offset-4">Eliminar</button></form>
+                <form method="post" data-confirmar="¿Eliminar el cupón <?= e($x['codigo']) ?>? Esta acción no se puede deshacer." data-confirmar-tono="peligro" data-confirmar-boton="Eliminar" data-confirmar-cancelar="Cancelar"><?= csrf_campo() ?><input type="hidden" name="accion" value="eliminar"><input type="hidden" name="id" value="<?= $id ?>"><button class="text-sm text-slate-400 hover:text-rose-600 underline underline-offset-4">Eliminar</button></form>
             </div>
         </div>
     <?php endforeach; ?>

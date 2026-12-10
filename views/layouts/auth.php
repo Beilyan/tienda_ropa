@@ -32,5 +32,6 @@
         </div>
     </div>
 </div>
+<script src="<?= e(asset('confirmar.js')) ?>" defer></script>
 </body>
 </html>

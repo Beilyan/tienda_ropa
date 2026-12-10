@@ -28,7 +28,7 @@ $mini = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 outline-
             $agot = (int) $p['stock_total'] <= 0;
             $vencida = $p['precio_oferta'] !== null && $p['oferta_hasta'] && $p['oferta_hasta'] < hoy(); ?>
             <li>
-                <form method="post" id="f<?= $id ?>" class="<?= CLS_CARD ?> p-4 grid gap-4 lg:grid-cols-[72px_minmax(0,1.4fr)_120px_120px_150px_auto] items-center">
+                <form method="post" id="f<?= $id ?>" data-confirmar="¿Estás seguro de que deseas guardar los cambios de este producto?" data-confirmar-titulo="Guardar «<?= e($p['nombre']) ?>»" data-confirmar-boton="Confirmar" data-confirmar-cancelar="Cancelar" class="<?= CLS_CARD ?> p-4 grid gap-4 lg:grid-cols-[72px_minmax(0,1.4fr)_120px_120px_150px_auto] items-center">
                     <?= csrf_campo() ?>
                     <input type="hidden" name="accion" value="guardar_rapido">
                     <input type="hidden" name="id" value="<?= $id ?>">
@@ -67,7 +67,7 @@ $mini = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 outline-
                         </div>
                     </div>
                 </form>
-                <form method="post" id="del<?= $id ?>" data-confirmar="¿Eliminar «<?= e($p['nombre']) ?>»? Esta acción no se puede deshacer.">
+                <form method="post" id="del<?= $id ?>" data-confirmar="¿Estás seguro de que deseas eliminar este producto? Esta acción no se puede deshacer." data-confirmar-titulo="Eliminar «<?= e($p['nombre']) ?>»" data-confirmar-tono="peligro" data-confirmar-boton="Eliminar" data-confirmar-cancelar="Cancelar">
                     <?= csrf_campo() ?><input type="hidden" name="accion" value="eliminar"><input type="hidden" name="id" value="<?= $id ?>"><input type="hidden" name="qs" value="<?= e($qs) ?>">
                 </form>
             </li>

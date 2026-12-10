@@ -2,7 +2,7 @@
 
 /* =====================================================
    JAVASCRIPT DEL PANEL DEL DUEÑO
-   Menú en celular, confirmaciones, vista previa de imágenes
+   Menú en celular, vista previa de imágenes
    y cálculo de descuento mientras se escribe.
    ===================================================== */
 
@@ -24,11 +24,7 @@
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrar(); });
 })();
 
-/* ---------- Confirmación antes de borrar o acciones delicadas ---------- */
-document.addEventListener('submit', (e) => {
-  const msg = e.target.dataset ? e.target.dataset.confirmar : null;
-  if (msg && !window.confirm(msg)) e.preventDefault();
-});
+/* Las confirmaciones (modal propio) y el bloqueo de envíos duplicados están en assets/confirmar.js */
 
 /* ---------- Vista previa de la imagen elegida ---------- */
 document.querySelectorAll('input[type="file"][data-vista]').forEach((input) => {

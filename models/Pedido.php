@@ -5,13 +5,24 @@ declare(strict_types=1);
 final class Pedido extends Modelo
 {
     /**
+     * Estados en los que el CLIENTE todavía puede cancelar su pedido (antes de que se envíe).
+     * Si cambias esta regla, cambia también la condición de sp_pedido_cancelar_cliente.
+     */
+    public const CANCELABLES_POR_CLIENTE = ['pendiente', 'confirmado'];
+
+    /** Pasos que se muestran en el seguimiento del pedido. */
+    public const PASOS = ['pendiente', 'confirmado', 'enviado', 'entregado'];
+
+    /**
      * Crea el pedido, descuenta el stock y usa el cupón dentro de una transacción:
      * si algo falla no se guarda nada a medias. Devuelve el código del pedido.
+     * $recompraDe: id del pedido anterior cuando la compra salió de "Volver a comprar".
+     * Siempre es un pedido NUEVO e independiente: el pedido anterior no se toca.
      * @throws RuntimeException con un mensaje para el cliente (stock o cupón)
      */
-    public static function crear(array $d, array $t, ?array $usuario): string
+    public static function crear(array $d, array $t, ?array $usuario, ?int $recompraDe = null): string
     {
-        return (string) Database::transaccion(function () use ($d, $t, $usuario): string {
+        return (string) Database::transaccion(function () use ($d, $t, $usuario, $recompraDe): string {
             // 1) Bloquea y verifica el stock de cada prenda
             foreach ($t['lineas'] as $l) {
                 $stock = self::procValor('sp_stock_bloquear', [(int) $l['id'], (string) $l['talla']]);
@@ -43,7 +54,7 @@ final class Pedido extends Modelo
             $idPedido = (int) self::procValor('sp_pedido_insertar', [
                 $codigo, isset($usuario['id']) ? (int) $usuario['id'] : null, $d['nombre'], $d['email'], $d['telefono'], $d['direccion'],
                 $d['ciudad'], $d['cp'], $d['notas'] !== '' ? $d['notas'] : null, $d['metodo'],
-                (string) $t['subtotal'], (string) $descuento, (string) $t['envio'], (string) $total, $cuponCodigo,
+                (string) $t['subtotal'], (string) $descuento, (string) $t['envio'], (string) $total, $cuponCodigo, $recompraDe,
             ]);
 
             // 4) Guarda cada prenda y descuenta su stock
@@ -117,8 +128,48 @@ final class Pedido extends Modelo
      * cupón; un pedido cancelado es definitivo. Todo ocurre en una transacción dentro de
      * sp_pedido_cambiar_estado; lanza PDOException si el pedido ya estaba cancelado.
      */
-    public static function cambiarEstado(array $pedido, string $nuevo): void
+    public static function cambiarEstado(array $pedido, string $nuevo, ?int $usuarioId = null): void
     {
-        self::proc('sp_pedido_cambiar_estado', [(int) $pedido['id'], $nuevo]);
+        self::proc('sp_pedido_cambiar_estado', [(int) $pedido['id'], $nuevo, $usuarioId]);
+    }
+
+    /* ---------- Acciones del cliente ---------- */
+
+    /** Pedido del cliente por su código, solo si es suyo (si no, null). */
+    public static function delClientePorCodigo(string $codigo, int $usuarioId): ?array
+    {
+        $p = self::porCodigo($codigo);
+        return ($p && (int) $p['usuario_id'] === $usuarioId) ? $p : null;
+    }
+
+    /** ¿El cliente puede cancelar este pedido según su estado? (el servidor lo vuelve a comprobar al cancelar) */
+    public static function cancelablePorCliente(array $pedido): bool
+    {
+        return in_array($pedido['estado'], self::CANCELABLES_POR_CLIENTE, true);
+    }
+
+    /**
+     * El cliente cancela su pedido. Todo se valida dentro de sp_pedido_cancelar_cliente con la fila
+     * bloqueada (que sea suyo, su estado y que no esté ya cancelado).
+     * @throws RuntimeException con un mensaje para el cliente
+     */
+    public static function cancelarPorCliente(int $idPedido, int $usuarioId): void
+    {
+        try {
+            self::proc('sp_pedido_cancelar_cliente', [$idPedido, $usuarioId]);
+        } catch (PDOException $ex) {
+            $motivo = $ex->errorInfo[2] ?? $ex->getMessage();
+            foreach ([
+                'pedido_cancelado' => 'Este pedido ya estaba cancelado.',
+                'pedido_no_cancelable' => 'Este pedido ya no se puede cancelar porque ya fue enviado o entregado.',
+                'pedido_ajeno' => 'No encontramos ese pedido en tu cuenta.',
+                'pedido_inexistente' => 'No encontramos ese pedido en tu cuenta.',
+            ] as $clave => $mensaje) {
+                if (str_contains((string) $motivo, $clave)) {
+                    throw new RuntimeException($mensaje);
+                }
+            }
+            throw $ex;
+        }
     }
 }

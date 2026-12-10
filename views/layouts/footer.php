@@ -41,6 +41,8 @@
         </a>
     <?php endif; ?>
 
-    <script src="<?= e(url('assets/tienda.js')) ?>" defer></script>
+    <?= parcial('modal_confirmar') ?>
+    <script src="<?= e(asset('confirmar.js')) ?>" defer></script>
+    <script src="<?= e(asset('tienda.js')) ?>" defer></script>
 </body>
 </html>

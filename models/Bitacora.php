@@ -21,6 +21,8 @@ final class Bitacora extends Modelo
         'crear'            => ['Alta', 'verde'],
         'modificar'        => ['Modificación', 'azul'],
         'eliminar'         => ['Eliminación', 'rojo'],
+        'cancelar'         => ['Cancelación', 'rojo'],
+        'recompra'         => ['Volver a comprar', 'indigo'],
     ];
 
     /** Áreas del sistema. */
@@ -70,6 +72,12 @@ final class Bitacora extends Modelo
             $like(trim((string) ($f['usuario'] ?? ''))),
             $like(trim((string) ($f['q'] ?? ''))),
         ];
+    }
+
+    /** Historial de un registro (p. ej. todas las acciones sobre un pedido), de la más antigua a la más reciente. */
+    public static function deReferencia(string $modulo, string $referencia): array
+    {
+        return self::procFilas('sp_bitacora_por_referencia', [$modulo, $referencia]);
     }
 
     public static function contar(array $f): int

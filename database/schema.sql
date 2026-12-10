@@ -105,8 +105,13 @@ CREATE TABLE IF NOT EXISTS pedidos (
   cupon_codigo VARCHAR(30) NULL,
   estado ENUM('pendiente','confirmado','enviado','entregado','cancelado') NOT NULL DEFAULT 'pendiente',
   creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  cancelado_en DATETIME NULL,          -- cuándo se canceló
+  cancelado_por INT UNSIGNED NULL,     -- quién lo canceló (cliente o dueño)
+  recompra_de INT UNSIGNED NULL,       -- pedido anterior del que salió esta compra ("Volver a comprar")
   KEY idx_estado (estado),
-  CONSTRAINT fk_ped_usr FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE SET NULL
+  CONSTRAINT fk_ped_usr FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE SET NULL,
+  CONSTRAINT fk_ped_cancelo FOREIGN KEY (cancelado_por) REFERENCES usuarios(id) ON DELETE SET NULL,
+  CONSTRAINT fk_ped_recompra FOREIGN KEY (recompra_de) REFERENCES pedidos(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS pedido_items (
