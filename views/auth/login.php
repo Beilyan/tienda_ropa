@@ -24,4 +24,3 @@
                 ¿No tienes cuenta?
                 <a href="<?= e(url('registro.php?volver=' . urlencode($volver))) ?>" class="text-marca font-semibold hover:underline">Crear cuenta</a>
             </p>
-            <p class="text-center mt-4"><a href="<?= e(url('principal.php')) ?>" class="text-sm text-slate-400 hover:text-marca">← Volver a la tienda</a></p>
