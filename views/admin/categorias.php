@@ -28,7 +28,7 @@
                     <button type="submit" form="del-c<?= $id ?>" class="text-sm text-slate-400 hover:text-rose-600 underline underline-offset-4">Eliminar</button>
                 </div>
             </form>
-            <form method="post" id="del-c<?= $id ?>" data-confirmar="¿Eliminar la categoría «<?= e($c['nombre']) ?>»? Sus prendas no se borran, quedarán sin categoría.">
+            <form method="post" id="del-c<?= $id ?>" data-confirmar="¿Eliminar la categoría «<?= e($c['nombre']) ?>»? Sus prendas no se borran, quedarán sin categoría." data-confirmar-tono="peligro" data-confirmar-boton="Eliminar" data-confirmar-cancelar="Cancelar">
                 <?= csrf_campo() ?><input type="hidden" name="accion" value="eliminar"><input type="hidden" name="id" value="<?= $id ?>">
             </form>
         </li>

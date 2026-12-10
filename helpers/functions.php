@@ -17,6 +17,16 @@ function url(string $ruta = ''): string
     return BASE . '/' . ltrim($ruta, '/');
 }
 
+/**
+ * URL de un archivo de public/assets con su versión (fecha de modificación).
+ * Así el navegador descarga el archivo nuevo cada vez que cambia, en lugar de usar uno viejo guardado en caché.
+ */
+function asset(string $ruta): string
+{
+    $archivo = RAIZ . '/public/assets/' . ltrim($ruta, '/');
+    return url('assets/' . ltrim($ruta, '/')) . (is_file($archivo) ? '?v=' . filemtime($archivo) : '');
+}
+
 /** URL de un archivo de /uploads. */
 function url_imagen(?string $ruta): string
 {

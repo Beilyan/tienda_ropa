@@ -28,6 +28,9 @@ return (new Router())
     ->ruta('logout.php',         [AuthController::class,      'logout'])
     ->ruta('perfil.php',         [PerfilController::class,    'index'], 'login')
     ->ruta('mis_pedidos.php',    [PedidoController::class,    'misPedidos'], 'login')
+    ->ruta('pedido_detalle.php', [PedidoController::class,    'detalle'], 'login')
+    ->ruta('cancelar_pedido.php', [PedidoController::class,   'cancelar'], 'login')
+    ->ruta('volver_a_comprar.php', [PedidoController::class,  'volverAComprar'], 'login')
 
     // Panel del dueño
     ->ruta('admin/login.php',    [AuthController::class,           'entradaDueno'])   // el dueño entra por login.php

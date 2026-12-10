@@ -162,6 +162,16 @@ BEGIN
     LIMIT p_limite OFFSET p_desde_fila;
 END $$
 
+-- Acciones registradas sobre un registro concreto (p. ej. el historial de un pedido),
+-- de la más antigua a la más reciente. p_modulo: pedidos · p_referencia: código del pedido.
+DROP PROCEDURE IF EXISTS sp_bitacora_por_referencia $$
+CREATE PROCEDURE sp_bitacora_por_referencia(IN p_modulo VARCHAR(40), IN p_referencia VARCHAR(60))
+BEGIN
+    SELECT id, usuario_id, usuario_nombre, usuario_email, accion, modulo, referencia, descripcion, creado_en
+    FROM bitacora WHERE modulo = p_modulo AND referencia = p_referencia
+    ORDER BY creado_en, id;
+END $$
+
 -- =====================================================================
 -- 3. PEDIDOS
 -- =====================================================================
@@ -251,15 +261,16 @@ BEGIN
 END $$
 
 -- Guarda el encabezado del pedido. Los importes ya vienen validados y calculados en PHP.
+-- p_recompra_de: id del pedido anterior si la compra salió de "Volver a comprar" (NULL si no).
 -- Devuelve: id.
 DROP PROCEDURE IF EXISTS sp_pedido_insertar $$
 CREATE PROCEDURE sp_pedido_insertar(IN p_codigo VARCHAR(24), IN p_usuario_id INT UNSIGNED, IN p_nombre VARCHAR(120), IN p_email VARCHAR(160),
                                     IN p_telefono VARCHAR(30), IN p_direccion VARCHAR(255), IN p_ciudad VARCHAR(80), IN p_cp VARCHAR(12),
                                     IN p_notas VARCHAR(500), IN p_metodo VARCHAR(20), IN p_subtotal DECIMAL(10,2), IN p_descuento DECIMAL(10,2),
-                                    IN p_envio DECIMAL(10,2), IN p_total DECIMAL(10,2), IN p_cupon VARCHAR(30))
+                                    IN p_envio DECIMAL(10,2), IN p_total DECIMAL(10,2), IN p_cupon VARCHAR(30), IN p_recompra_de INT UNSIGNED)
 BEGIN
-    INSERT INTO pedidos (codigo, usuario_id, nombre, email, telefono, direccion, ciudad, cp, notas, metodo_pago, subtotal, descuento, envio, total, cupon_codigo)
-    VALUES (p_codigo, p_usuario_id, p_nombre, p_email, p_telefono, p_direccion, p_ciudad, p_cp, p_notas, p_metodo, p_subtotal, p_descuento, p_envio, p_total, p_cupon);
+    INSERT INTO pedidos (codigo, usuario_id, nombre, email, telefono, direccion, ciudad, cp, notas, metodo_pago, subtotal, descuento, envio, total, cupon_codigo, recompra_de)
+    VALUES (p_codigo, p_usuario_id, p_nombre, p_email, p_telefono, p_direccion, p_ciudad, p_cp, p_notas, p_metodo, p_subtotal, p_descuento, p_envio, p_total, p_cupon, p_recompra_de);
     SELECT LAST_INSERT_ID() AS id;
 END $$
 
@@ -273,14 +284,31 @@ BEGIN
     UPDATE producto_tallas SET stock = stock - p_cantidad WHERE producto_id = p_producto_id AND talla = p_talla;
 END $$
 
--- Cambia el estado de un pedido en una sola transacción. Al cancelar devuelve las piezas al
--- inventario y libera el uso del cupón. Un pedido cancelado ya no se puede cambiar
--- (error 45000 "pedido_cancelado"). p_estado: pendiente | confirmado | enviado | entregado | cancelado.
+-- Devuelve al inventario las piezas de un pedido y libera el uso de su cupón.
+-- No abre transacción: la usan sp_pedido_cambiar_estado y sp_pedido_cancelar_cliente dentro de la suya.
+DROP PROCEDURE IF EXISTS sp_pedido_reponer $$
+CREATE PROCEDURE sp_pedido_reponer(IN p_id INT UNSIGNED)
+BEGIN
+    DECLARE v_cupon VARCHAR(30);
+    SELECT cupon_codigo INTO v_cupon FROM pedidos WHERE id = p_id;
+    UPDATE producto_tallas t
+    JOIN (SELECT producto_id, talla, SUM(cantidad) AS cantidad FROM pedido_items
+          WHERE pedido_id = p_id AND producto_id IS NOT NULL GROUP BY producto_id, talla) i
+      ON i.producto_id = t.producto_id AND i.talla = t.talla
+    SET t.stock = t.stock + i.cantidad;
+    IF v_cupon IS NOT NULL THEN
+        UPDATE cupones SET usos = GREATEST(usos - 1, 0) WHERE codigo = v_cupon;
+    END IF;
+END $$
+
+-- El DUEÑO cambia el estado de un pedido en una sola transacción. Al cancelar devuelve las piezas
+-- al inventario, libera el cupón y guarda cuándo y quién canceló. Un pedido cancelado ya no se
+-- puede cambiar (error 45000 "pedido_cancelado").
+-- p_estado: pendiente | confirmado | enviado | entregado | cancelado · p_usuario_id: quien hace el cambio.
 DROP PROCEDURE IF EXISTS sp_pedido_cambiar_estado $$
-CREATE PROCEDURE sp_pedido_cambiar_estado(IN p_id INT UNSIGNED, IN p_estado VARCHAR(20))
+CREATE PROCEDURE sp_pedido_cambiar_estado(IN p_id INT UNSIGNED, IN p_estado VARCHAR(20), IN p_usuario_id INT UNSIGNED)
 BEGIN
     DECLARE v_actual VARCHAR(20);
-    DECLARE v_cupon VARCHAR(30);
     DECLARE EXIT HANDLER FOR SQLEXCEPTION
     BEGIN
         ROLLBACK;
@@ -288,7 +316,7 @@ BEGIN
     END;
 
     START TRANSACTION;
-    SELECT estado, cupon_codigo INTO v_actual, v_cupon FROM pedidos WHERE id = p_id FOR UPDATE;
+    SELECT estado INTO v_actual FROM pedidos WHERE id = p_id FOR UPDATE;
     IF v_actual IS NULL THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'pedido_inexistente';
     END IF;
@@ -296,16 +324,46 @@ BEGIN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'pedido_cancelado';
     END IF;
     IF p_estado = 'cancelado' THEN
-        UPDATE producto_tallas t
-        JOIN (SELECT producto_id, talla, SUM(cantidad) AS cantidad FROM pedido_items
-              WHERE pedido_id = p_id AND producto_id IS NOT NULL GROUP BY producto_id, talla) i
-          ON i.producto_id = t.producto_id AND i.talla = t.talla
-        SET t.stock = t.stock + i.cantidad;
-        IF v_cupon IS NOT NULL THEN
-            UPDATE cupones SET usos = GREATEST(usos - 1, 0) WHERE codigo = v_cupon;
-        END IF;
+        CALL sp_pedido_reponer(p_id);
+        UPDATE pedidos SET estado = 'cancelado', cancelado_en = NOW(), cancelado_por = p_usuario_id WHERE id = p_id;
+    ELSE
+        UPDATE pedidos SET estado = p_estado WHERE id = p_id;
     END IF;
-    UPDATE pedidos SET estado = p_estado WHERE id = p_id;
+    COMMIT;
+END $$
+
+-- El CLIENTE cancela su propio pedido. Todo se comprueba aquí, con la fila bloqueada, para que
+-- dos clics o dos pestañas no cancelen dos veces. Errores 45000:
+--   pedido_inexistente · pedido_ajeno (no es suyo) · pedido_cancelado (ya estaba cancelado)
+--   pedido_no_cancelable (ya se envió o entregó).
+-- p_id: pedido · p_usuario_id: cliente en sesión. Solo se cancela en estado pendiente o confirmado.
+DROP PROCEDURE IF EXISTS sp_pedido_cancelar_cliente $$
+CREATE PROCEDURE sp_pedido_cancelar_cliente(IN p_id INT UNSIGNED, IN p_usuario_id INT UNSIGNED)
+BEGIN
+    DECLARE v_estado VARCHAR(20);
+    DECLARE v_dueno INT UNSIGNED;
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        ROLLBACK;
+        RESIGNAL;
+    END;
+
+    START TRANSACTION;
+    SELECT estado, usuario_id INTO v_estado, v_dueno FROM pedidos WHERE id = p_id FOR UPDATE;
+    IF v_estado IS NULL THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'pedido_inexistente';
+    END IF;
+    IF v_dueno IS NULL OR v_dueno <> p_usuario_id THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'pedido_ajeno';
+    END IF;
+    IF v_estado = 'cancelado' THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'pedido_cancelado';
+    END IF;
+    IF v_estado NOT IN ('pendiente', 'confirmado') THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'pedido_no_cancelable';
+    END IF;
+    CALL sp_pedido_reponer(p_id);
+    UPDATE pedidos SET estado = 'cancelado', cancelado_en = NOW(), cancelado_por = p_usuario_id WHERE id = p_id;
     COMMIT;
 END $$
 

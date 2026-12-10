@@ -17,7 +17,8 @@ final class AdminPedidoController extends AdminController
         $conteos = Pedido::conteosPorEstado();
 
         $this->panel('pedidos', compact('pedidos', 'conteos', 'q', 'estado', 'total', 'pagina', 'paginas'),
-            'Pedidos', 'pedidos', number_format($total) . ($total === 1 ? ' pedido' : ' pedidos'));
+            'Pedidos', 'pedidos', number_format($total) . ($total === 1 ? ' pedido' : ' pedidos'),
+            ['href' => 'admin/bitacora.php?modulo=pedidos', 'texto' => 'Acciones de los clientes', 'estilo' => 'secundario']);
     }
 
     public function detalle(): void
@@ -37,8 +38,8 @@ final class AdminPedidoController extends AdminController
                 $this->flash('error', 'Un pedido cancelado ya no se puede cambiar.');
             } elseif ($nuevo !== $p['estado']) {
                 try {
-                    Pedido::cambiarEstado($p, $nuevo);
-                    Bitacora::registrar('modificar', 'pedidos', "Cambió el pedido {$p['codigo']} de «" . ESTADOS_PEDIDO[$p['estado']] . '» a «' . ESTADOS_PEDIDO[$nuevo] . '»'
+                    Pedido::cambiarEstado($p, $nuevo, (int) Auth::usuario()['id']);
+                    Bitacora::registrar($nuevo === 'cancelado' ? 'cancelar' : 'modificar', 'pedidos', "Cambió el pedido {$p['codigo']} de «" . ESTADOS_PEDIDO[$p['estado']] . '» a «' . ESTADOS_PEDIDO[$nuevo] . '»'
                         . ($nuevo === 'cancelado' ? ' (las piezas volvieron al inventario).' : '.'), $p['codigo']);
                     $this->flash('ok', $nuevo === 'cancelado' ? 'Pedido cancelado. Las piezas volvieron al inventario.' : 'Pedido marcado como ' . mb_strtolower(ESTADOS_PEDIDO[$nuevo]) . '.');
                 } catch (Throwable) {
@@ -53,8 +54,12 @@ final class AdminPedidoController extends AdminController
         $tel = solo_digitos((string) $p['telefono']);
         $msg = rawurlencode("Hola {$p['nombre']}, te escribimos de " . aj('nombre_tienda') . " sobre tu pedido {$p['codigo']}.");
         $final = $p['estado'] === 'cancelado';
+        // Seguimiento: quién canceló, de qué pedido viene (volver a comprar) y todas las acciones registradas
+        $cancelo = $p['cancelado_por'] ? Usuario::publico((int) $p['cancelado_por']) : null;
+        $origen = $p['recompra_de'] ? Pedido::porId((int) $p['recompra_de']) : null;
+        $historial = Bitacora::deReferencia('pedidos', $p['codigo']);
 
-        $this->panel('pedido', compact('p', 'items', 'id', 'tono', 'tel', 'msg', 'final'),
+        $this->panel('pedido', compact('p', 'items', 'id', 'tono', 'tel', 'msg', 'final', 'cancelo', 'origen', 'historial'),
             'Pedido ' . $p['codigo'], 'pedidos', fecha_corta($p['creado_en']),
             ['href' => 'admin/pedidos.php', 'texto' => '← Pedidos', 'estilo' => 'secundario']);
     }

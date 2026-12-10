@@ -14,8 +14,9 @@ final class Preparacion extends Modelo
      * Versión de la estructura de la base de datos. Súbela cuando cambie database/schema.sql
      * o database/procedimientos.sql: la tienda se actualiza sola una vez.
      *   1 = tablas originales · 2 = bitácora, usuarios.google_id y procedimientos almacenados
+     *   3 = pedidos.cancelado_en, cancelado_por y recompra_de (cancelar y volver a comprar)
      */
-    public const VERSION_BD = 2;
+    public const VERSION_BD = 3;
 
     /** Prueba los datos de conexión por defecto y devuelve la conexión que funcione, o null. */
     private static function conectar(): ?array
@@ -110,6 +111,20 @@ final class Preparacion extends Modelo
                                           WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'usuarios' AND COLUMN_NAME = 'google_id'")->fetchColumn();
         if ($tieneGoogle === 0) {
             $pdo->exec('ALTER TABLE usuarios ADD COLUMN google_id VARCHAR(64) NULL AFTER rol, ADD UNIQUE KEY uq_usuarios_google (google_id)');
+        }
+        // v3: datos de cancelación y de recompra en pedidos
+        $columnas = $pdo->query("SELECT COLUMN_NAME FROM information_schema.COLUMNS
+                                 WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'pedidos'")->fetchAll(PDO::FETCH_COLUMN);
+        if (!in_array('cancelado_en', $columnas, true)) {
+            $pdo->exec('ALTER TABLE pedidos ADD COLUMN cancelado_en DATETIME NULL AFTER creado_en');
+        }
+        if (!in_array('cancelado_por', $columnas, true)) {
+            $pdo->exec('ALTER TABLE pedidos ADD COLUMN cancelado_por INT UNSIGNED NULL AFTER cancelado_en,
+                        ADD CONSTRAINT fk_ped_cancelo FOREIGN KEY (cancelado_por) REFERENCES usuarios(id) ON DELETE SET NULL');
+        }
+        if (!in_array('recompra_de', $columnas, true)) {
+            $pdo->exec('ALTER TABLE pedidos ADD COLUMN recompra_de INT UNSIGNED NULL AFTER cancelado_por,
+                        ADD CONSTRAINT fk_ped_recompra FOREIGN KEY (recompra_de) REFERENCES pedidos(id) ON DELETE SET NULL');
         }
         self::instalarProcedimientos($pdo, RAIZ . '/database/procedimientos.sql');
 

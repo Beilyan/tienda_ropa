@@ -66,7 +66,7 @@ $menu = [
         </ul>
     </nav>
     <div class="px-4 py-6 space-y-1 border-t border-slate-100">
-        <a href="<?= e(url('principal.php')) ?>" target="_blank" rel="noopener" class="flex items-center justify-between rounded-full px-4 py-3 text-slate-600 hover:bg-slate-100">Ver mi tienda <span aria-hidden="true">↗</span></a>
+        <a href="<?= e(url('principal.php')) ?>" class="flex items-center justify-between rounded-full px-4 py-3 text-slate-600 hover:bg-slate-100">Ver mi tienda <span aria-hidden="true">→</span></a>
         <form method="post" action="<?= e(url('admin/logout.php')) ?>">
             <?= csrf_campo() ?>
             <button class="w-full text-left rounded-full px-4 py-3 text-slate-500 hover:bg-slate-100 hover:text-rose-600">Cerrar sesión</button>
@@ -97,6 +97,8 @@ $menu = [
 <?= $contenido ?>
     </main>
 </div>
-<script src="<?= e(url('assets/admin.js')) ?>" defer></script>
+<?= parcial('modal_confirmar') ?>
+<script src="<?= e(asset('confirmar.js')) ?>" defer></script>
+<script src="<?= e(asset('admin.js')) ?>" defer></script>
 </body>
 </html>

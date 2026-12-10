@@ -58,7 +58,34 @@ final class Carrito extends Modelo
 
     public static function vaciar(): void
     {
-        unset($_SESSION['carrito'], $_SESSION['cupon']);
+        unset($_SESSION['carrito'], $_SESSION['cupon'], $_SESSION['recompra_de']);
+    }
+
+    /**
+     * "Volver a comprar": agrega al carrito las prendas de un pedido anterior con su precio y stock
+     * ACTUALES (agregar() lo valida). No crea ningún pedido: el cliente revisa el carrito y confirma.
+     * Devuelve ['agregadas' => int, 'avisos' => string[]].
+     */
+    public static function agregarDePedido(array $items): array
+    {
+        $agregadas = 0;
+        $avisos = [];
+        foreach ($items as $it) {
+            if ($it['producto_id'] === null) {
+                $avisos[] = '«' . $it['nombre'] . '» ya no está en la tienda.';
+                continue;
+            }
+            $aviso = self::agregar((int) $it['producto_id'], (string) $it['talla'], (int) $it['cantidad']);
+            if ($aviso === 'Esa talla no está disponible por ahora.') {
+                $avisos[] = '«' . $it['nombre'] . '» (talla ' . $it['talla'] . ') no está disponible por ahora.';
+                continue;
+            }
+            if ($aviso !== null) {
+                $avisos[] = '«' . $it['nombre'] . '»: ' . lcfirst($aviso);
+            }
+            $agregadas++;
+        }
+        return ['agregadas' => $agregadas, 'avisos' => $avisos];
     }
 
     public static function unidades(): int
@@ -99,6 +126,9 @@ final class Carrito extends Modelo
             $lineas[] = $linea;
             $subtotal += $linea['importe'];
             $unidades += $cant;
+        }
+        if (!$lineas) {
+            unset($_SESSION['recompra_de']); // carrito vacío: la siguiente compra ya no es "volver a comprar"
         }
         return ['lineas' => $lineas, 'subtotal' => round($subtotal, 2), 'unidades' => $unidades, 'avisos' => array_unique($avisos)];
     }

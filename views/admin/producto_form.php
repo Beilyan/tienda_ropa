@@ -5,7 +5,7 @@ $err = fn(string $k) => isset($errores[$k]) ? '<p class="text-sm text-rose-600 m
 <?php if (!empty($errores['general'])): ?><p role="alert" class="mb-6 border border-rose-200 bg-rose-50 text-rose-800 rounded-2xl px-5 py-4"><?= e($errores['general']) ?></p><?php endif; ?>
 <?php if ($errores && empty($errores['general'])): ?><p role="alert" class="mb-6 border border-rose-200 bg-rose-50 text-rose-800 rounded-2xl px-5 py-4">Revisa los campos marcados en rojo.</p><?php endif; ?>
 
-<form method="post" enctype="multipart/form-data" class="grid gap-8 lg:grid-cols-[1fr_340px] items-start" novalidate>
+<form method="post" enctype="multipart/form-data" class="grid gap-8 lg:grid-cols-[1fr_340px] items-start" novalidate<?php if ($prod): ?> data-confirmar="¿Estás seguro de que deseas guardar los cambios de este producto?" data-confirmar-titulo="Guardar «<?= e($prod['nombre']) ?>»" data-confirmar-boton="Confirmar" data-confirmar-cancelar="Cancelar"<?php endif; ?>>
     <?= csrf_campo() ?>
     <input type="hidden" name="id" value="<?= $id ?>">
 

@@ -98,7 +98,7 @@ $err = fn(string $k) => isset($errores[$k]) ? '<p class="text-sm text-rose-600 m
                         <a href="<?= e(url('admin/promociones.php?editar=' . $bid)) ?>" class="<?= CLS_BTN_2 ?> !py-2 !px-5 text-sm">Editar</a>
                         <form method="post"><?= csrf_campo() ?><input type="hidden" name="accion" value="alternar_banner"><input type="hidden" name="id" value="<?= $bid ?>">
                             <button class="text-sm text-slate-500 hover:text-marca underline underline-offset-4"><?= (int) $x['activo'] ? 'Ocultar' : 'Mostrar' ?></button></form>
-                        <form method="post" data-confirmar="¿Eliminar este banner?"><?= csrf_campo() ?><input type="hidden" name="accion" value="eliminar_banner"><input type="hidden" name="id" value="<?= $bid ?>">
+                        <form method="post" data-confirmar="¿Eliminar este banner? Esta acción no se puede deshacer." data-confirmar-tono="peligro" data-confirmar-boton="Eliminar" data-confirmar-cancelar="Cancelar"><?= csrf_campo() ?><input type="hidden" name="accion" value="eliminar_banner"><input type="hidden" name="id" value="<?= $bid ?>">
                             <button class="text-sm text-slate-400 hover:text-rose-600 underline underline-offset-4">Eliminar</button></form>
                     </div>
                 </li>

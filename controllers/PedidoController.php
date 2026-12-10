@@ -39,8 +39,14 @@ final class PedidoController extends Controller
 
             if (!$errores) {
                 try {
-                    $codigo = Pedido::crear($v, $t, $u);
-                    Bitacora::registrar('crear', 'pedidos', "Realizó el pedido $codigo por " . dinero(Pedido::porCodigo($codigo)['total'] ?? $t['total']) . ' (' . (METODOS_PAGO[$v['metodo']] ?? $v['metodo']) . ').',
+                    // Si el carrito salió de "Volver a comprar", el pedido nuevo guarda de cuál pedido vino
+                    $origen = ($u && !empty($_SESSION['recompra_de'])) ? Pedido::porId((int) $_SESSION['recompra_de']) : null;
+                    if ($origen && (int) $origen['usuario_id'] !== (int) $u['id']) {
+                        $origen = null;
+                    }
+                    $codigo = Pedido::crear($v, $t, $u, $origen ? (int) $origen['id'] : null);
+                    Bitacora::registrar('crear', 'pedidos', "Realizó el pedido $codigo por " . dinero(Pedido::porCodigo($codigo)['total'] ?? $t['total']) . ' (' . (METODOS_PAGO[$v['metodo']] ?? $v['metodo']) . ')'
+                        . ($origen ? ", volviendo a comprar el pedido {$origen['codigo']}." : '.'),
                         $codigo, $u ?? ['id' => null, 'nombre' => $v['nombre'], 'email' => $v['email']]);
                     Carrito::vaciar();
                     $_SESSION['ultimo_pedido'] = $codigo;
@@ -94,5 +100,75 @@ final class PedidoController extends Controller
     {
         $u = Auth::usuario();
         $this->vista('tienda/mis_pedidos', ['titulo' => 'Mis pedidos', 'pedidos' => Pedido::delUsuario((int) $u['id'])]);
+    }
+
+    /** Detalle de un pedido del cliente (pedido_detalle.php?c=CÓDIGO): solo si es suyo. */
+    public function detalle(): void
+    {
+        $u = Auth::usuario();
+        $p = Pedido::delClientePorCodigo((string) ($_GET['c'] ?? ''), (int) $u['id']);
+        if (!$p) {
+            $this->flash('error', 'No encontramos ese pedido en tu cuenta.');
+            $this->redirigir('mis_pedidos.php');
+        }
+        $origen = $p['recompra_de'] ? Pedido::porId((int) $p['recompra_de']) : null;
+        $this->vista('tienda/pedido_detalle', [
+            'titulo' => 'Pedido ' . $p['codigo'],
+            'p' => $p,
+            'items' => Pedido::items((int) $p['id']),
+            'puedeCancelar' => Pedido::cancelablePorCliente($p),
+            'origen' => ($origen && (int) $origen['usuario_id'] === (int) $u['id']) ? $origen : null,
+            'wa' => solo_digitos(aj('whatsapp')),
+        ]);
+    }
+
+    /** El cliente cancela su pedido (solo por POST). Las reglas se validan en el servidor. */
+    public function cancelar(): void
+    {
+        $u = Auth::usuario();
+        $p = $this->esPost() ? Pedido::delClientePorCodigo((string) ($_POST['codigo'] ?? ''), (int) $u['id']) : null;
+        if (!$p) {
+            $this->flash('error', 'No encontramos ese pedido en tu cuenta.');
+            $this->redirigir('mis_pedidos.php');
+        }
+        try {
+            Pedido::cancelarPorCliente((int) $p['id'], (int) $u['id']);
+            Bitacora::registrar('cancelar', 'pedidos', "El cliente canceló su pedido {$p['codigo']} (" . ESTADOS_PEDIDO[$p['estado']] . ', ' . dinero($p['total'])
+                . '). Las piezas volvieron al inventario.', $p['codigo']);
+            $this->flash('ok', "Cancelamos tu pedido {$p['codigo']}.");
+        } catch (RuntimeException $ex) {
+            $this->flash('error', $ex->getMessage());
+        } catch (Throwable $ex) {
+            error_log('Cancelar pedido: ' . $ex->getMessage());
+            $this->flash('error', 'No pudimos cancelar el pedido. Inténtalo de nuevo en un momento.');
+        }
+        $this->redirigir('pedido_detalle.php?c=' . urlencode($p['codigo']));
+    }
+
+    /**
+     * "Volver a comprar" (solo por POST): pone en el carrito las prendas de un pedido anterior con
+     * precios y stock actuales. NO crea un pedido: el cliente revisa el carrito y confirma.
+     */
+    public function volverAComprar(): void
+    {
+        $u = Auth::usuario();
+        $p = $this->esPost() ? Pedido::delClientePorCodigo((string) ($_POST['codigo'] ?? ''), (int) $u['id']) : null;
+        if (!$p) {
+            $this->flash('error', 'No encontramos ese pedido en tu cuenta.');
+            $this->redirigir('mis_pedidos.php');
+        }
+        $r = Carrito::agregarDePedido(Pedido::items((int) $p['id']));
+        foreach ($r['avisos'] as $aviso) {
+            $this->flash('info', $aviso);
+        }
+        if ($r['agregadas'] === 0) {
+            $this->flash('error', 'Ninguna prenda de ese pedido está disponible por ahora.');
+            $this->redirigir('pedido_detalle.php?c=' . urlencode($p['codigo']));
+        }
+        $_SESSION['recompra_de'] = (int) $p['id'];
+        Bitacora::registrar('recompra', 'pedidos', "Volvió a comprar el pedido {$p['codigo']}: agregó {$r['agregadas']} "
+            . ($r['agregadas'] === 1 ? 'prenda' : 'prendas') . ' al carrito' . ($r['avisos'] ? ' (' . count($r['avisos']) . ' con aviso de disponibilidad).' : '.'), $p['codigo']);
+        $this->flash('ok', 'Agregamos al carrito las prendas de tu pedido ' . $p['codigo'] . ' con sus precios actuales. Revisa todo antes de confirmar.');
+        $this->redirigir('carrito.php');
     }
 }
